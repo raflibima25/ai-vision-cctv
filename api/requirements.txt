@@ -1,0 +1,42 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# MQTT client
+paho-mqtt==2.1.0
+
+# Database
+sqlalchemy==2.0.35
+asyncpg==0.29.0
+psycopg2-binary==2.9.9
+alembic==1.13.3
+
+# Qdrant vector DB
+qdrant-client==1.11.3
+
+# Computer Vision
+opencv-python-headless==4.10.0.84
+Pillow==10.4.0
+numpy==1.26.4
+
+# ONNX Runtime — CPU untuk POC (ganti ke onnxruntime-gpu saat production)
+# onnxruntime-gpu membutuhkan setup CUDA yang lebih kompleks di Docker
+onnxruntime==1.21.0
+
+# Face Recognition
+insightface==0.7.3
+
+# License Plate Recognition
+fast-alpr==0.4.0
+easyocr==1.7.2
+
+# HTTP client
+httpx==0.27.2
+
+# Multipart form data (wajib untuk endpoint upload foto)
+python-multipart==0.0.9
+
+# Config & utilities
+python-dotenv==1.0.1
+pydantic-settings==2.5.2
+loguru==0.7.2

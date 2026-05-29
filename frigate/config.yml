@@ -1,0 +1,146 @@
+# Frigate NVR Configuration
+# Full docs: https://docs.frigate.video/configuration/
+
+mqtt:
+  enabled: true
+  host: mosquitto
+  port: 1883
+  # topic_prefix: frigate  # default
+
+# go2rtc — live streaming engine (HLS, WebRTC, MSE)
+# Frigate uses go2rtc internally to serve live video.
+# Without this, /live/hls/{camera}/index.m3u8 is unavailable.
+go2rtc:
+  api:
+    listen: :1984
+  streams:
+    # go2rtc reads directly from MediaMTX.
+    # Frigate then reads from the go2rtc restream (rtsp://127.0.0.1:8554/webcam_c270).
+    # This architecture follows official Frigate docs — go2rtc stays active
+    # because the Frigate detection pipeline continuously consumes from it.
+    webcam_c270:
+      - rtsp://host.docker.internal:8554/webcam           # native RTSP (try first)
+      - "ffmpeg:rtsp://host.docker.internal:8554/webcam#video=copy"  # ffmpeg fallback
+
+# Detectors
+# For the initial POC, use CPU to avoid TensorRT setup.
+# Switch to tensorrt for GPU performance once the system is stable.
+detectors:
+  cpu1:
+    type: cpu
+    num_threads: 4
+
+  # Enable this and disable cpu1 above once TensorRT is ready:
+  # nvidia:
+  #   type: tensorrt
+  #   device: 0
+
+# Frigate will auto-download the default model (yolov8n via ONNX).
+# No manual configuration needed for POC.
+
+# Camera configuration
+cameras:
+  # ── USB Webcam Logitech C270 (via MediaMTX on Windows) ──
+  # Setup steps:
+  #   1. Download MediaMTX: https://github.com/bluenviron/mediamtx/releases
+  #      Choose: mediamtx_vX.X.X_windows_amd64.zip
+  #   2. Run mediamtx.exe on Windows (default listen :8554)
+  #   3. Push webcam to MediaMTX via FFmpeg on Windows:
+  #      ffmpeg -f dshow -i video="Logi C270 HD WebCam" \
+  #             -vf scale=640:480 \
+  #             -c:v libx264 -preset ultrafast -tune zerolatency \
+  #             -f rtsp rtsp://localhost:8554/webcam
+  #   4. Frigate reads from host.docker.internal (Windows host from Docker)
+  webcam_c270:
+    ffmpeg:
+      inputs:
+        # Read from go2rtc restream, not directly from MediaMTX.
+        # Frigate docs: https://docs.frigate.video/configuration/restream
+        # go2rtc manages the single connection to the physical camera.
+        - path: rtsp://127.0.0.1:8554/webcam_c270
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+            - record
+    detect:
+      width: 640
+      height: 480
+      fps: 10           # Reduced from 30 to 10 — sufficient for detection, saves CPU
+    record:
+      enabled: true
+      alerts:
+        retain:
+          days: 7
+      detections:
+        retain:
+          days: 7
+      continuous:
+        days: 0
+      motion:
+        days: 3
+    snapshots:
+      enabled: true
+      timestamp: true
+      bounding_box: true
+      crop: true
+      retain:
+        default: 7
+    objects:
+      track:
+        - person
+        - car
+        - motorcycle
+      filters:
+        person:
+          min_area: 1000
+          max_area: 300000
+          min_score: 0.4
+        car:
+          min_area: 3000
+          min_score: 0.4
+    zones:
+      main_area:
+        # Full-frame 640x480 coordinates (bottom-left, bottom-right, top-right, top-left)
+        coordinates: 0,480,640,480,640,0,0,0
+        objects:
+          - person
+
+  # ── IP RTSP Camera (uncomment when using a real IP camera) ──
+  # entrance:
+  #   ffmpeg:
+  #     inputs:
+  #       - path: rtsp://admin:password@192.168.1.100:554/stream1
+  #         roles:
+  #           - detect
+  #           - record
+  #   detect:
+  #     width: 1280
+  #     height: 720
+  #     fps: 10
+  #   ...
+
+  # parking_lot:
+  #   ffmpeg:
+  #     inputs:
+  #       - path: rtsp://admin:password@192.168.1.101:554/stream1
+  #         roles:
+  #           - detect
+  #           - record
+  #   detect:
+  #     width: 1920
+  #     height: 1080
+  #     fps: 5
+  #   ...
+
+# Timestamp overlay on video
+timestamp_style:
+  position: tl
+  format: '%d %B %Y %H:%M:%S'
+
+# Recording retention
+record:
+  continuous:
+    days: 7
+  motion:
+    days: 7
+version: 0.17-0

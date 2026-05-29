@@ -1,0 +1,28 @@
+# Environment
+.env
+
+# ML model weights — download separately, never commit
+ml_models/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Node / Next.js
+dashboard/node_modules/
+dashboard/.next/
+dashboard/.env.local
+
+# Docker volumes & data
+frigate_media/
+postgres_data/
+qdrant_data/
+mosquitto/data/
+mosquitto/log/
+
+# Logs
+*.log
